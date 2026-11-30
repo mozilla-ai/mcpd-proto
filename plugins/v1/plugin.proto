@@ -49,10 +49,23 @@ message HTTPRequest {
   string method = 1;
   string url = 2;
   string path = 3;
-  map<string, string> headers = 4;  // Simplified: first value only per header
+
+  // First value of each header.
+  // NOTE: A name with more than one value appears here with its first value only.
+  // A reader that needs every value reads header_values.
+  // A name here follows the case rule on HeaderValues.
+  map<string, string> headers = 4;
+
   bytes body = 5;
   string remote_addr = 6;
   string request_uri = 7;
+
+  // Every value of each header.
+  // A name in this field overrides the same name in headers.
+  // A name only in headers keeps the value headers gives it.
+  // NOTE: A sender should set both fields for every name, so a reader that knows only headers
+  // still works.
+  map<string, HeaderValues> header_values = 8;
 }
 
 // RequestChange describes a modification a plugin makes to a request.
@@ -106,14 +119,16 @@ message ResponseChange {
 // HTTPResponse represents an HTTP response from plugin processing.
 //
 // The continue field selects how the host reads the rest of the message.
+// The response fields are status_code, headers, header_values and body.
 // The change fields are modified_request, request_change and response_change.
 //
-// When continue is false, status_code, headers and body are the response to send and the
+// When a plugin replies with continue false, the response fields are the response to send and the
 // host discards the change fields.
-// A short-circuit ends the exchange, so the response flow does not run.
+// A short-circuit ends the exchange, so the host stops the pipeline, and on the request flow the
+// response flow does not run.
 //
-// When continue is true, the host ignores status_code, headers and body, and applies only
-// the change field for the current flow.
+// When a plugin replies with continue true, the host ignores the response fields in that reply and
+// applies only the change field for the current flow.
 // A change field returned on the other flow is discarded.
 // A plugin that returns neither change field makes no modification.
 // Where a plugin sets both request_change and modified_request, request_change replaces
@@ -128,7 +143,13 @@ message ResponseChange {
 // to fall back to.
 message HTTPResponse {
   int32 status_code = 1;
+
+  // First value of each header.
+  // NOTE: A name with more than one value appears here with its first value only.
+  // A reader that needs every value reads header_values.
+  // A name here follows the case rule on HeaderValues.
   map<string, string> headers = 2;
+
   bytes body = 3;
   bool continue = 4;  // If true, continue to next plugin/handler; if false, short-circuit
 
@@ -144,6 +165,13 @@ message HTTPResponse {
 
   // Modification to apply to the response on the response flow.
   ResponseChange response_change = 7;
+
+  // Every value of each header.
+  // A name in this field overrides the same name in headers.
+  // A name only in headers keeps the value headers gives it.
+  // NOTE: A sender should set both fields for every name, so a reader that knows only headers
+  // still works.
+  map<string, HeaderValues> header_values = 8;
 }
 
 // TelemetryConfig provides OpenTelemetry configuration.
